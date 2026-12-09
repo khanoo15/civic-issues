@@ -1,0 +1,19 @@
+# Secrets & environment files
+.env
+**/.env
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+**/.venv/
+.pytest_cache/
+
+# Local databases & uploads
+*.db
+local_uploads/
+backend/local_uploads/
+
+# Node
+node_modules/
