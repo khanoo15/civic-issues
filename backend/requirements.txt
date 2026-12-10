@@ -6,6 +6,6 @@ PyJWT==2.9.0
 azure-storage-blob==12.23.1
 requests==2.32.3
 azure-monitor-opentelemetry==1.6.3
-pymssql==2.3.1
+pymssql>=2.4.0
 pytest==8.3.3
 python-dotenv==1.0.1
