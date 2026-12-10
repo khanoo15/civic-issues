@@ -1,0 +1,13 @@
+{
+  "name": "civic-issues-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static HTML + Vanilla JS (ES Modules) + Tailwind CDN frontend for CivicPulse (zero build step)",
+  "scripts": {
+    "start": "npx serve -l 5500 .",
+    "dev": "npx serve -l 5500 .",
+    "build": "echo No build step required for static frontend"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
