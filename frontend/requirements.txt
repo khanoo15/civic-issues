@@ -1,0 +1,3 @@
+# The frontend is static HTML + Vanilla JS + Tailwind CSS (CDN) and has no Python package dependencies.
+# To serve locally with Python's built-in module:
+#   python -m http.server 5500
