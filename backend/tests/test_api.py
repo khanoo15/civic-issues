@@ -120,3 +120,83 @@ def test_public_endpoint_leaks_no_email(client):
     assert "photo_blob_name" not in raw
     assert "latitude" not in raw
     assert "longitude" not in raw
+
+
+def test_deferred_citizen_not_saved_until_report(client):
+    token, user = _login(client, "browseonly@example.com", name="Browser")
+    assert user["user_id"] is None
+
+    # No tickets yet -> mine returns empty list
+    mine = client.get("/api/tickets/mine", headers=_auth_header(token))
+    assert mine.status_code == 200
+    assert mine.get_json()["tickets"] == []
+
+    # Co-report an existing open issue -> materializes citizen & increments report_count
+    pub = client.get("/api/public/tickets").get_json()["tickets"]
+    open_ticket = next(t for t in pub if t["status"] != "closed")
+    prev_count = open_ticket["report_count"]
+
+    r = client.post(f"/api/tickets/{open_ticket['ticket_id']}/me-too", headers=_auth_header(token))
+    assert r.status_code == 201
+    assert r.get_json()["report_count"] == prev_count + 1
+
+    me = client.get("/api/me", headers=_auth_header(token)).get_json()["user"]
+    assert me["user_id"] is not None
+
+
+def test_citizen_edit_and_delete_ticket(client):
+    token, _ = _login(client, "alice@example.com")
+    cats = client.get("/api/categories").get_json()["categories"]
+    roads_cat = next(c for c in cats if c["name"] == "Roads")["category_id"]
+
+    r = client.post(
+        "/api/tickets",
+        headers=_auth_header(token),
+        data={
+            "category_id": str(roads_cat),
+            "title": "Original Title",
+            "description": "Original description",
+            "address_text": "999 Unique St",
+        },
+    )
+    assert r.status_code == 201
+    tid = r.get_json()["ticket"]["ticket_id"]
+
+    upd = client.patch(
+        f"/api/tickets/{tid}",
+        headers=_auth_header(token),
+        json={"title": "Updated Title", "description": "Updated description"},
+    )
+    assert upd.status_code == 200
+    assert upd.get_json()["ticket"]["title"] == "Updated Title"
+
+    dl = client.delete(f"/api/tickets/{tid}", headers=_auth_header(token))
+    assert dl.status_code == 200
+    assert client.get(f"/api/tickets/{tid}", headers=_auth_header(token)).status_code == 404
+
+
+def test_scoped_notes_merge_and_admin_controls(client):
+    super_token, _ = _login(client, "khansadanish91@gmail.com")
+    staff_token, _ = _login(client, "staff1.roads@city.gov")
+
+    # Add a note visible only to dept
+    q = client.get("/api/dept/tickets?status=submitted", headers=_auth_header(staff_token)).get_json()["tickets"]
+    if not q:
+        q = client.get("/api/dept/tickets", headers=_auth_header(staff_token)).get_json()["tickets"]
+    tid = q[0]["ticket_id"]
+
+    n1 = client.post(
+        f"/api/tickets/{tid}/notes",
+        headers=_auth_header(staff_token),
+        json={"note": "Internal crew dispatch note", "visibility": "dept"},
+    )
+    assert n1.status_code == 201
+
+    pub = client.get("/api/public/tickets").get_json()["tickets"]
+    pub_t = next(t for t in pub if t["ticket_id"] == tid)
+    assert all("Internal crew dispatch note" not in (ev.get("note") or "") for ev in pub_t["timeline"])
+
+    # Super admin can list all tickets and add dept users
+    all_t = client.get("/api/admin/tickets", headers=_auth_header(super_token))
+    assert all_t.status_code == 200
+    assert len(all_t.get_json()["tickets"]) >= 25

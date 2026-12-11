@@ -65,7 +65,7 @@ def seed_database():
         dept_admin_water = insert_and_get_id(
             conn,
             """INSERT INTO Users (email, name, role, dept_id, can_add_staff, is_active, created_at)
-               VALUES (:email, :name, 'dept_admin', :dept_id, 0, 1, :ts)""",
+               VALUES (:email, :name, 'dept_admin', :dept_id, 1, 1, :ts)""",
             {"email": "admin.water@city.gov", "name": "Water Dept Admin", "dept_id": dept_ids["Water Supply"], "ts": now_iso},
         )
 

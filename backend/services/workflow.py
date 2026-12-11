@@ -21,6 +21,8 @@ ALL_STATUSES = {
     "needs_triage",
 }
 
+VALID_VISIBILITIES = {"public", "dept", "reporter"}
+
 
 class WorkflowError(Exception):
     def __init__(self, message: str, status_code: int = 400):
@@ -69,7 +71,7 @@ def _validate_transition(ticket: dict, new_status: str, actor: dict):
     raise WorkflowError("Forbidden", 403)
 
 
-def _get_reporter_emails(conn, parent_ticket_id: int) -> list[str]:
+def get_reporter_emails(conn, parent_ticket_id: int) -> list[str]:
     rows = conn.execute(
         text(
             """SELECT DISTINCT u.email
@@ -82,30 +84,52 @@ def _get_reporter_emails(conn, parent_ticket_id: int) -> list[str]:
     return [r["email"] for r in rows if r["email"]]
 
 
-def change_status(conn, ticket: dict, new_status: str, actor: dict, note: str = "") -> dict:
+def change_status(
+    conn,
+    ticket: dict,
+    new_status: str,
+    actor: dict,
+    note: str = "",
+    visibility: str = "public",
+    resolution_photo_blob_name: str | None = None,
+) -> dict:
     """
     Enforces transition rules by role, updates ticket (and children if parent),
-    writes StatusHistory, and emails every reporter.
+    optionally stores resolution_photo_blob_name, writes StatusHistory with visibility,
+    and emails every reporter.
     """
     _validate_transition(ticket, new_status, actor)
+    if visibility not in VALID_VISIBILITIES:
+        visibility = "public"
+
     now = utc_now_iso()
     old_status = ticket["status"]
     tid = ticket["ticket_id"]
     actor_id = actor.get("user_id")
     resolved_at = now if new_status == "resolved_pending" else ticket.get("resolved_at")
+    res_photo = resolution_photo_blob_name or ticket.get("resolution_photo_blob_name")
 
     conn.execute(
         text(
             """UPDATE Tickets
-               SET status = :new_status, resolved_at = :resolved_at, updated_at = :now
+               SET status = :new_status,
+                   resolved_at = :resolved_at,
+                   resolution_photo_blob_name = :res_photo,
+                   updated_at = :now
                WHERE ticket_id = :tid"""
         ),
-        {"new_status": new_status, "resolved_at": resolved_at, "now": now, "tid": tid},
+        {
+            "new_status": new_status,
+            "resolved_at": resolved_at,
+            "res_photo": res_photo,
+            "now": now,
+            "tid": tid,
+        },
     )
     conn.execute(
         text(
-            """INSERT INTO StatusHistory (ticket_id, old_status, new_status, changed_by, note, changed_at)
-               VALUES (:tid, :old_status, :new_status, :changed_by, :note, :now)"""
+            """INSERT INTO StatusHistory (ticket_id, old_status, new_status, changed_by, note, visibility, changed_at)
+               VALUES (:tid, :old_status, :new_status, :changed_by, :note, :vis, :now)"""
         ),
         {
             "tid": tid,
@@ -113,11 +137,11 @@ def change_status(conn, ticket: dict, new_status: str, actor: dict, note: str = 
             "new_status": new_status,
             "changed_by": actor_id,
             "note": note or "",
+            "vis": visibility,
             "now": now,
         },
     )
 
-    # If this is a parent ticket, propagate status change to all children
     if ticket["parent_ticket_id"] is None:
         children = conn.execute(
             text("SELECT ticket_id, status FROM Tickets WHERE parent_ticket_id = :pid"),
@@ -127,15 +151,24 @@ def change_status(conn, ticket: dict, new_status: str, actor: dict, note: str = 
             conn.execute(
                 text(
                     """UPDATE Tickets
-                       SET status = :new_status, resolved_at = :resolved_at, updated_at = :now
+                       SET status = :new_status,
+                           resolved_at = :resolved_at,
+                           resolution_photo_blob_name = :res_photo,
+                           updated_at = :now
                        WHERE ticket_id = :cid"""
                 ),
-                {"new_status": new_status, "resolved_at": resolved_at, "now": now, "cid": child["ticket_id"]},
+                {
+                    "new_status": new_status,
+                    "resolved_at": resolved_at,
+                    "res_photo": res_photo,
+                    "now": now,
+                    "cid": child["ticket_id"],
+                },
             )
             conn.execute(
                 text(
-                    """INSERT INTO StatusHistory (ticket_id, old_status, new_status, changed_by, note, changed_at)
-                       VALUES (:cid, :old_status, :new_status, :changed_by, :note, :now)"""
+                    """INSERT INTO StatusHistory (ticket_id, old_status, new_status, changed_by, note, visibility, changed_at)
+                       VALUES (:cid, :old_status, :new_status, :changed_by, :note, :vis, :now)"""
                 ),
                 {
                     "cid": child["ticket_id"],
@@ -143,17 +176,19 @@ def change_status(conn, ticket: dict, new_status: str, actor: dict, note: str = 
                     "new_status": new_status,
                     "changed_by": actor_id,
                     "note": note or "",
+                    "vis": visibility,
                     "now": now,
                 },
             )
 
-    root_id = ticket["parent_ticket_id"] or tid
-    for email in _get_reporter_emails(conn, root_id):
-        send_email(
-            to=email,
-            subject=f"Civic Issue #{tid} status updated to {new_status}",
-            body=f"Your reported issue '{ticket['title']}' moved from {old_status} to {new_status}. Note: {note or 'N/A'}",
-        )
+    if visibility in ("public", "reporter"):
+        root_id = ticket["parent_ticket_id"] or tid
+        for email in get_reporter_emails(conn, root_id):
+            send_email(
+                to=email,
+                subject=f"Civic Issue #{tid} status updated to {new_status}",
+                body=f"Your reported issue '{ticket['title']}' moved from {old_status} to {new_status}. Note: {note or 'N/A'}",
+            )
 
     updated = conn.execute(
         text("SELECT * FROM Tickets WHERE ticket_id = :tid"), {"tid": tid}

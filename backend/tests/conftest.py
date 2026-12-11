@@ -6,7 +6,11 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
+os.environ["DB_CONNECTION_STRING"] = ""
+os.environ["STORAGE_CONNECTION_STRING"] = ""
+
 from config import Config
+Config.DB_CONNECTION_STRING = ""
 from app import create_app
 from seed import seed_database
 from routes.auth import _otp_rate_bucket

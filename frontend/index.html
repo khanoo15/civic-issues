@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full">
+<html lang="en" class="h-full dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -14,6 +14,7 @@
             brand: {
               50: '#eff6ff',
               100: '#dbeafe',
+              400: '#60a5fa',
               500: '#3b82f6',
               600: '#2563eb',
               700: '#1d4ed8',
@@ -25,41 +26,72 @@
   </script>
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
-<body class="min-h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors">
-  <!-- Top Navigation -->
-  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <a href="#/" class="flex items-center gap-2.5 font-bold text-lg tracking-tight text-slate-900 dark:text-white">
-        <span class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center text-sm font-extrabold shadow-sm">CP</span>
-        <span>CivicPulse</span>
-      </a>
-
-      <nav id="main-nav" class="hidden md:flex items-center gap-1 text-sm font-medium"></nav>
-
-      <div class="flex items-center gap-2">
-        <button id="theme-toggle" type="button" aria-label="Toggle dark mode"
-          class="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
-          <span id="theme-icon">🌙</span>
-        </button>
-        <div id="auth-controls" class="flex items-center gap-2"></div>
-        <button id="mobile-menu-btn" type="button" aria-label="Toggle menu"
-          class="md:hidden p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
-          ☰
-        </button>
+<body class="min-h-full bg-[#f5f2ed] text-slate-900 dark:bg-[#060b19] dark:text-slate-100 transition-colors">
+  <div class="min-h-screen flex">
+    <!-- Desktop Left Sidebar -->
+    <aside id="sidebar"
+      class="hidden lg:flex lg:flex-col lg:w-64 shrink-0 border-r border-stone-200 dark:border-slate-800/80 bg-[#ebe7e0] dark:bg-[#0a1122] px-4 py-6 justify-between sticky top-0 h-screen">
+      <div class="space-y-6">
+        <a href="#/" class="flex items-center gap-3 px-2 font-extrabold text-lg tracking-tight">
+          <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-cyan-500 text-white flex items-center justify-center text-sm font-black shadow-lg shadow-brand-500/25">CP</span>
+          <span>CivicPulse</span>
+        </a>
+        <nav id="main-nav" class="space-y-1 text-sm font-medium"></nav>
       </div>
-    </div>
-    <!-- Mobile Nav Drawer -->
-    <div id="mobile-nav" class="hidden md:hidden border-t border-slate-200 dark:border-slate-800 px-4 py-3 space-y-1 bg-white dark:bg-slate-900"></div>
-  </header>
+      <div id="sidebar-footer" class="pt-4 border-t border-stone-300/70 dark:border-slate-800/80"></div>
+    </aside>
 
-  <!-- Main Content -->
-  <main id="app" class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8"></main>
+    <!-- Mobile Sidebar Drawer -->
+    <div id="mobile-drawer" class="hidden fixed inset-0 z-40 lg:hidden">
+      <div id="mobile-drawer-backdrop" class="absolute inset-0 bg-slate-950/70 backdrop-blur-xs"></div>
+      <aside class="relative w-72 max-w-[85vw] h-full bg-[#ebe7e0] dark:bg-[#0a1122] border-r border-stone-200 dark:border-slate-800 p-5 flex flex-col justify-between">
+        <div class="space-y-6">
+          <div class="flex items-center justify-between">
+            <a href="#/" class="flex items-center gap-2.5 font-extrabold text-lg">
+              <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-500 to-cyan-500 text-white flex items-center justify-center text-xs font-black">CP</span>
+              <span>CivicPulse</span>
+            </a>
+            <button id="mobile-close-btn" type="button" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10">✕</button>
+          </div>
+          <nav id="mobile-nav" class="space-y-1 text-sm font-medium"></nav>
+        </div>
+        <div id="mobile-sidebar-footer" class="pt-4 border-t border-stone-300/70 dark:border-slate-800"></div>
+      </aside>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-30 h-16 px-4 sm:px-6 flex items-center justify-between gap-3 border-b border-stone-200/80 dark:border-slate-800/80 bg-[#f5f2ed]/90 dark:bg-[#060b19]/85 backdrop-blur-md">
+        <div class="flex items-center gap-3 flex-1 min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Open menu"
+            class="lg:hidden p-2.5 rounded-xl border border-stone-300 dark:border-slate-800 bg-white/70 dark:bg-slate-900/80">
+            ☰
+          </button>
+          <div class="relative flex-1 max-w-md">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+            <input id="global-search" type="search" placeholder="Search issues, areas, categories..."
+              class="w-full pl-9 pr-4 py-2 rounded-xl text-sm bg-white dark:bg-[#0f172a] border border-stone-300 dark:border-slate-800 focus:ring-2 focus:ring-brand-500 outline-none placeholder:text-slate-400" />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button id="theme-toggle" type="button" aria-label="Toggle theme"
+            class="p-2.5 rounded-xl border border-stone-300 dark:border-slate-800 bg-white dark:bg-[#0f172a] hover:border-brand-500 transition text-sm">
+            <span id="theme-icon">☀️</span>
+          </button>
+          <div id="auth-controls" class="flex items-center gap-2"></div>
+        </div>
+      </header>
+
+      <main id="app" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8"></main>
+    </div>
+  </div>
 
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)]"></div>
 
   <!-- Modal Container -->
-  <div id="modal-root" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"></div>
+  <div id="modal-root" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"></div>
 
   <script type="module" src="./js/router.js"></script>
 </body>

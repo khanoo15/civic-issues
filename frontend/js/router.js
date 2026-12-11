@@ -6,11 +6,10 @@ import { renderDeptQueuePage, renderDeptTicketDetail, renderDeptStaffPage } from
 import { renderAdminPage } from "./pages/admin.js";
 import { escapeHtml, showToast } from "./ui.js";
 
-// Theme handling
+// Dark mode by default; light mode saved in localStorage
 function initTheme() {
   const saved = localStorage.getItem("cp_theme");
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const isDark = saved ? saved === "dark" : prefersDark;
+  const isDark = saved ? saved === "dark" : true;
   document.documentElement.classList.toggle("dark", isDark);
   updateThemeIcon(isDark);
 
@@ -30,41 +29,67 @@ function updateThemeIcon(isDark) {
 function renderNav() {
   const user = getUser();
   const role = user?.role;
-  const links = [{ href: "#/", label: "Live Board" }];
+  const links = [{ href: "#/", icon: "📊", label: "Live Dashboard" }];
 
   if (role === "citizen") {
-    links.push({ href: "#/report", label: "Report Issue" });
-    links.push({ href: "#/my-tickets", label: "My Tickets" });
+    links.push({ href: "#/report", icon: "➕", label: "Report Issue" });
+    links.push({ href: "#/my-tickets", icon: "🎫", label: "My Tickets" });
   } else if (role === "staff" || role === "dept_admin") {
-    links.push({ href: "#/dept", label: "Dept Queue" });
-    if (role === "dept_admin") links.push({ href: "#/dept/staff", label: "Staff" });
+    links.push({ href: "#/dept", icon: "📋", label: "Dept Queue" });
+    if (role === "dept_admin") links.push({ href: "#/dept/staff", icon: "👥", label: "Dept Staff" });
   } else if (role === "super_admin") {
-    links.push({ href: "#/admin", label: "Admin Console" });
-    links.push({ href: "#/report", label: "Report Issue" });
+    links.push({ href: "#/admin", icon: "🛡️", label: "Admin Console" });
+    links.push({ href: "#/report", icon: "➕", label: "Report Issue" });
+  } else {
+    links.push({ href: "#/report", icon: "➕", label: "Report Issue" });
   }
 
   const current = window.location.hash || "#/";
   const navHtml = links
     .map((l) => {
-      const active = current === l.href;
-      return `<a href="${l.href}" class="px-3 py-2 rounded-lg transition ${
+      const active = current === l.href || (l.href !== "#/" && current.startsWith(l.href));
+      return `<a href="${l.href}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition ${
         active
-          ? "bg-brand-50 dark:bg-brand-600/20 text-brand-700 dark:text-brand-100 font-semibold"
-          : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-      }">${l.label}</a>`;
+          ? "bg-brand-600 text-white shadow-md shadow-brand-600/25 font-semibold"
+          : "text-slate-700 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/5"
+      }"><span>${l.icon}</span><span>${l.label}</span></a>`;
     })
     .join("");
 
   document.getElementById("main-nav").innerHTML = navHtml;
-  document.getElementById("mobile-nav").innerHTML = links
-    .map((l) => `<a href="${l.href}" class="block px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">${l.label}</a>`)
-    .join("");
+  document.getElementById("mobile-nav").innerHTML = navHtml;
+
+  const footerHtml = isLoggedIn()
+    ? `
+      <div class="space-y-3">
+        <div class="px-2">
+          <p class="text-xs font-bold truncate">${escapeHtml(user.name || user.email)}</p>
+          <p class="text-[11px] uppercase tracking-wider text-brand-600 dark:text-brand-400 font-semibold">${escapeHtml(user.role.replace("_", " "))}</p>
+        </div>
+        <button id="sidebar-logout" type="button" class="w-full py-2 px-3 rounded-xl border border-stone-300 dark:border-slate-700 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5">
+          Sign Out
+        </button>
+      </div>
+    `
+    : `<a href="#/login" class="block text-center py-2.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Sign In with Email</a>`;
+
+  document.getElementById("sidebar-footer").innerHTML = footerHtml;
+  document.getElementById("mobile-sidebar-footer").innerHTML = footerHtml;
+
+  document.querySelectorAll("#sidebar-logout").forEach((btn) => {
+    btn.onclick = () => {
+      clearSession();
+      showToast("Signed out", "info");
+      window.location.hash = "#/";
+      route();
+    };
+  });
 
   const authControls = document.getElementById("auth-controls");
   if (isLoggedIn()) {
     authControls.innerHTML = `
-      <span class="hidden sm:inline text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(user.name || user.email)}</span>
-      <button id="logout-btn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+      <span class="hidden sm:inline text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtml(user.name || user.email)}</span>
+      <button id="logout-btn" type="button" class="px-3.5 py-2 rounded-xl border border-stone-300 dark:border-slate-700 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5">
         Sign Out
       </button>
     `;
@@ -83,10 +108,14 @@ function renderNav() {
   }
 }
 
+function closeMobileDrawer() {
+  document.getElementById("mobile-drawer").classList.add("hidden");
+}
+
 function route() {
   unmountPublic();
   renderNav();
-  document.getElementById("mobile-nav").classList.add("hidden");
+  closeMobileDrawer();
 
   const app = document.getElementById("app");
   const hash = (window.location.hash || "#/").replace(/^#/, "");
@@ -155,8 +184,10 @@ function route() {
 }
 
 document.getElementById("mobile-menu-btn").onclick = () => {
-  document.getElementById("mobile-nav").classList.toggle("hidden");
+  document.getElementById("mobile-drawer").classList.remove("hidden");
 };
+document.getElementById("mobile-close-btn").onclick = closeMobileDrawer;
+document.getElementById("mobile-drawer-backdrop").onclick = closeMobileDrawer;
 
 initTheme();
 window.addEventListener("hashchange", route);

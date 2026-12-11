@@ -43,6 +43,7 @@ CREATE TABLE dbo.Tickets (
     address_text NVARCHAR(300) NULL,
     landmark NVARCHAR(200) NULL,
     photo_blob_name NVARCHAR(255) NULL,
+    resolution_photo_blob_name NVARCHAR(255) NULL,
     status NVARCHAR(32) NOT NULL,
     parent_ticket_id INT NULL FOREIGN KEY REFERENCES dbo.Tickets(ticket_id),
     report_count INT NOT NULL DEFAULT 1,
@@ -59,6 +60,7 @@ CREATE TABLE dbo.StatusHistory (
     new_status NVARCHAR(32) NOT NULL,
     changed_by INT NULL FOREIGN KEY REFERENCES dbo.Users(user_id),
     note NVARCHAR(500) NULL,
+    visibility NVARCHAR(20) NOT NULL DEFAULT 'public',
     changed_at NVARCHAR(40) NOT NULL
 );
 

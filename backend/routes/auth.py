@@ -128,7 +128,7 @@ def verify_otp():
             {"oid": otp_row["otp_id"]},
         )
 
-        # Find or create user (unknown email becomes citizen)
+        # Find user; if unknown, issue deferred citizen JWT without inserting into Users yet
         user_row = conn.execute(
             text(
                 """SELECT user_id, email, name, role, dept_id, can_add_staff, is_active, created_at
@@ -139,19 +139,16 @@ def verify_otp():
 
         if not user_row:
             display_name = name or email.split("@")[0]
-            uid = insert_and_get_id(
-                conn,
-                """INSERT INTO Users (email, name, role, dept_id, can_add_staff, is_active, created_at)
-                   VALUES (:email, :name, 'citizen', NULL, 0, 1, :ts)""",
-                {"email": email, "name": display_name, "ts": utc_now_iso()},
-            )
-            user_row = conn.execute(
-                text(
-                    """SELECT user_id, email, name, role, dept_id, can_add_staff, is_active, created_at
-                       FROM Users WHERE user_id = :uid"""
-                ),
-                {"uid": uid},
-            ).mappings().first()
+            user_dict = {
+                "user_id": None,
+                "email": email,
+                "name": display_name,
+                "role": "citizen",
+                "dept_id": None,
+                "can_add_staff": 0,
+                "is_active": 1,
+                "created_at": None,
+            }
         elif not user_row["is_active"]:
             return jsonify({"error": "Account is deactivated"}), 403
         elif name and not user_row["name"]:
@@ -159,10 +156,11 @@ def verify_otp():
                 text("UPDATE Users SET name = :name WHERE user_id = :uid"),
                 {"name": name, "uid": user_row["user_id"]},
             )
-            user_row = dict(user_row)
-            user_row["name"] = name
+            user_dict = dict(user_row)
+            user_dict["name"] = name
+        else:
+            user_dict = dict(user_row)
 
-        user_dict = dict(user_row)
         token = create_jwt(user_dict)
         return jsonify({"token": token, "user": user_dict}), 200
 

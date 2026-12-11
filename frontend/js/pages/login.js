@@ -5,7 +5,6 @@ import { showToast, escapeHtml } from "../ui.js";
 export function renderLoginPage(container) {
   let step = "email";
   let email = "";
-  let demoOtpHint = "";
   let resendCooldown = 0;
   let cooldownTimer = null;
 
@@ -31,20 +30,20 @@ export function renderLoginPage(container) {
   function draw() {
     if (step === "email") {
       container.innerHTML = `
-        <div class="max-w-md mx-auto mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm">
+        <div class="max-w-md mx-auto mt-8 dash-card p-6 sm:p-8">
           <h1 class="text-2xl font-extrabold">Sign in with Email</h1>
           <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            We'll send a 6-digit verification code. New citizens are registered automatically.
+            Enter your email to receive a 6-digit verification code.
           </p>
           <form id="email-form" class="mt-6 space-y-4">
             <div>
               <label for="login-email" class="block text-sm font-semibold mb-1.5">Email address</label>
               <input id="login-email" type="email" required placeholder="you@example.com" value="${escapeHtml(email)}"
-                class="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:ring-2 focus:ring-brand-500 outline-none" />
+                class="w-full px-4 py-3 rounded-xl border border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:ring-2 focus:ring-brand-500 outline-none" />
             </div>
-            <p id="login-error" class="hidden text-sm text-rose-600 font-medium"></p>
+            <p id="login-error" class="hidden text-sm text-rose-500 font-medium"></p>
             <button type="submit" id="send-otp-btn"
-              class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-sm transition">
+              class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-lg shadow-brand-600/20 transition">
               Send 6-Digit Code
             </button>
           </form>
@@ -60,13 +59,12 @@ export function renderLoginPage(container) {
         btn.disabled = true;
         btn.textContent = "Sending...";
         try {
-          const res = await apiFetch("/auth/request-otp", {
+          await apiFetch("/auth/request-otp", {
             method: "POST",
             body: JSON.stringify({ email }),
           });
-          demoOtpHint = res.demo_otp || "";
           step = "otp";
-          showToast("Verification code sent!", "success");
+          showToast("Verification code sent to your email!", "success");
           draw();
           startCooldown();
         } catch (err) {
@@ -80,19 +78,12 @@ export function renderLoginPage(container) {
     }
 
     container.innerHTML = `
-      <div class="max-w-md mx-auto mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm">
-        <button id="back-email" type="button" class="text-xs font-semibold text-brand-600 hover:underline mb-3">← Change email</button>
+      <div class="max-w-md mx-auto mt-8 dash-card p-6 sm:p-8">
+        <button id="back-email" type="button" class="text-xs font-semibold text-brand-500 hover:underline mb-3">← Change email</button>
         <h1 class="text-2xl font-extrabold">Enter 6-Digit Code</h1>
         <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-          Sent to <span class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(email)}</span>
+          Sent to <span class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(email)}</span>
         </p>
-        ${
-          demoOtpHint
-            ? `<div class="mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
-                 Demo mode OTP: <strong class="font-mono text-sm">${escapeHtml(demoOtpHint)}</strong>
-               </div>`
-            : ""
-        }
         <form id="otp-form" class="mt-6 space-y-5">
           <div>
             <label class="block text-sm font-semibold mb-2">Verification code</label>
@@ -101,23 +92,23 @@ export function renderLoginPage(container) {
                 .map(
                   (_, i) => `
                 <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit ${i + 1}"
-                  class="otp-input rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:ring-2 focus:ring-brand-500 outline-none" />`
+                  class="otp-input rounded-xl border border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:ring-2 focus:ring-brand-500 outline-none" />`
                 )
                 .join("")}
             </div>
           </div>
           <div>
-            <label for="citizen-name" class="block text-sm font-semibold mb-1.5">Your name (optional, for new citizens)</label>
+            <label for="citizen-name" class="block text-sm font-semibold mb-1.5">Your name (optional, for new reporters)</label>
             <input id="citizen-name" type="text" placeholder="Jane Doe"
-              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:ring-2 focus:ring-brand-500 outline-none" />
+              class="w-full px-4 py-2.5 rounded-xl border border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:ring-2 focus:ring-brand-500 outline-none" />
           </div>
-          <p id="otp-error" class="hidden text-sm text-rose-600 font-medium"></p>
+          <p id="otp-error" class="hidden text-sm text-rose-500 font-medium"></p>
           <button type="submit" id="verify-btn"
-            class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-sm transition">
+            class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold shadow-lg shadow-brand-600/20 transition">
             Verify &amp; Sign In
           </button>
           <div class="text-center">
-            <button type="button" id="resend-btn" disabled class="text-xs font-semibold text-brand-600 disabled:text-slate-400">
+            <button type="button" id="resend-btn" disabled class="text-xs font-semibold text-brand-500 disabled:text-slate-500">
               Resend code (30s)
             </button>
           </div>
@@ -153,12 +144,11 @@ export function renderLoginPage(container) {
 
     container.querySelector("#resend-btn").onclick = async () => {
       try {
-        const res = await apiFetch("/auth/request-otp", {
+        await apiFetch("/auth/request-otp", {
           method: "POST",
           body: JSON.stringify({ email }),
         });
-        demoOtpHint = res.demo_otp || "";
-        showToast("New code sent!", "success");
+        showToast("New verification code sent!", "success");
         draw();
         startCooldown();
       } catch (err) {
