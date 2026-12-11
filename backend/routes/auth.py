@@ -8,6 +8,7 @@ from auth import hash_otp, generate_otp_code, create_jwt, login_required
 from config import Config
 from db import get_engine, utc_now_iso, insert_and_get_id
 from services.notify import send_email
+from services.security_log import log_security_event
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api")
 
@@ -36,6 +37,7 @@ def request_otp():
         return jsonify({"error": "Valid email is required"}), 400
 
     if not _check_rate_limit(email):
+        log_security_event("otp_rate_limited", email=email)
         return jsonify({"error": "Too many OTP requests. Please try again later."}), 429
 
     code = generate_otp_code()
@@ -94,6 +96,7 @@ def verify_otp():
         ).mappings().first()
 
         if not otp_row:
+            log_security_event("otp_failed", email=email, reason="no_active_code")
             return jsonify({"error": "Invalid or expired code"}), 401
 
         if otp_row["attempts"] >= 5:
@@ -101,6 +104,7 @@ def verify_otp():
                 text("UPDATE OtpCodes SET used = 1 WHERE otp_id = :oid"),
                 {"oid": otp_row["otp_id"]},
             )
+            log_security_event("otp_locked", email=email, attempts=otp_row["attempts"])
             return jsonify({"error": "Maximum verification attempts exceeded"}), 401
 
         expires_dt = datetime.strptime(otp_row["expires_at"], "%Y-%m-%dT%H:%M:%SZ").replace(
@@ -120,6 +124,7 @@ def verify_otp():
                 text("UPDATE OtpCodes SET attempts = :att WHERE otp_id = :oid"),
                 {"att": new_attempts, "oid": otp_row["otp_id"]},
             )
+            log_security_event("otp_failed", email=email, reason="wrong_code", attempts=new_attempts)
             return jsonify({"error": "Invalid code"}), 401
 
         # Mark OTP as used
@@ -162,6 +167,7 @@ def verify_otp():
             user_dict = dict(user_row)
 
         token = create_jwt(user_dict)
+        log_security_event("login_success", email=email, role=user_dict.get("role"))
         return jsonify({"token": token, "user": user_dict}), 200
 
 

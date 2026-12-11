@@ -7,6 +7,7 @@ from services.blobs import upload_photo, generate_photo_sas_url
 from services.clustering import find_duplicate_parent
 from services.workflow import change_status, get_reporter_emails, WorkflowError, VALID_VISIBILITIES
 from services.notify import send_email
+from services.security_log import log_security_event
 
 tickets_bp = Blueprint("tickets", __name__, url_prefix="/api")
 
@@ -193,6 +194,12 @@ def create_ticket():
             ),
         )
 
+    log_security_event(
+        "ticket_created",
+        email=g.current_user.get("email"),
+        ticket_id=tid,
+        duplicate_of=parent_ticket_id,
+    )
     return jsonify({"ticket": dict(created), "duplicate_of": parent_ticket_id}), 201
 
 

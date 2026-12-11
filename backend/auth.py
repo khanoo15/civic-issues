@@ -128,12 +128,20 @@ def _load_current_user():
     return dict(row), None
 
 
+def _log_auth_failure(msg: str, code: int, **fields) -> None:
+    from services.security_log import log_security_event
+
+    event = "access_denied" if code == 403 else "invalid_token"
+    log_security_event(event, status=code, reason=msg, **fields)
+
+
 def login_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         user, err = _load_current_user()
         if err:
             msg, code = err
+            _log_auth_failure(msg, code)
             return jsonify({"error": msg}), code
         g.current_user = user
         return fn(*args, **kwargs)
@@ -148,8 +156,13 @@ def role_required(*roles):
             user, err = _load_current_user()
             if err:
                 msg, code = err
+                _log_auth_failure(msg, code)
                 return jsonify({"error": msg}), code
             if user["role"] not in roles:
+                _log_auth_failure(
+                    "Forbidden: insufficient role", 403,
+                    email=user.get("email"), role=user.get("role"), required=list(roles),
+                )
                 return jsonify({"error": "Forbidden: insufficient role"}), 403
             g.current_user = user
             return fn(*args, **kwargs)

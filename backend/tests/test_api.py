@@ -200,3 +200,32 @@ def test_scoped_notes_merge_and_admin_controls(client):
     all_t = client.get("/api/admin/tickets", headers=_auth_header(super_token))
     assert all_t.status_code == 200
     assert len(all_t.get_json()["tickets"]) >= 25
+
+
+def _security_events(captured_out):
+    return [
+        json.loads(line.split("SECURITY_EVENT ", 1)[1])
+        for line in captured_out.splitlines()
+        if line.startswith("SECURITY_EVENT ")
+    ]
+
+
+def test_security_events_logged_for_sentinel(client, capsys):
+    client.post("/api/auth/request-otp", json={"email": "attacker@example.com"})
+    for _ in range(3):
+        client.post(
+            "/api/auth/verify-otp",
+            json={"email": "attacker@example.com", "code": "000000"},
+            headers={"X-Forwarded-For": "203.0.113.9, 10.0.0.1"},
+        )
+    citizen_token, _ = _login(client, "alice@example.com")
+    client.get("/api/admin/triage", headers=_auth_header(citizen_token))
+
+    events = _security_events(capsys.readouterr().out)
+    failed = [e for e in events if e["event"] == "otp_failed"]
+    assert len(failed) == 3
+    assert failed[0]["ip"] == "203.0.113.9"
+    assert failed[0]["email"] == "attacker@example.com"
+    assert any(e["event"] == "login_success" for e in events)
+    denied = [e for e in events if e["event"] == "access_denied"]
+    assert denied and denied[0]["role"] == "citizen"
