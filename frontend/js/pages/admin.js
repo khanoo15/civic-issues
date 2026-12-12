@@ -421,15 +421,25 @@ export async function renderAdminPage(container) {
 
     container.querySelector("#create-dept-form").onsubmit = async (e) => {
       e.preventDefault();
+      const name = container.querySelector("#dept-name").value.trim();
+      const contact_email = container.querySelector("#dept-email").value.trim();
       try {
-        await apiFetch("/admin/departments", {
+        const res = await apiFetch("/admin/departments", {
           method: "POST",
-          body: JSON.stringify({
-            name: container.querySelector("#dept-name").value.trim(),
-            contact_email: container.querySelector("#dept-email").value.trim(),
-          }),
+          body: JSON.stringify({ name, contact_email }),
         });
-        showToast("Department created!", "success");
+        if (res.department?.dept_id) {
+          await apiFetch("/admin/users", {
+            method: "POST",
+            body: JSON.stringify({
+              name: `${name} Admin`,
+              email: contact_email,
+              dept_id: res.department.dept_id,
+              role: "dept_admin",
+            }),
+          }).catch(() => {});
+        }
+        showToast("Department & admin user created!", "success");
         loadAll();
       } catch (err) {
         showToast(err.message, "error");
@@ -452,14 +462,24 @@ export async function renderAdminPage(container) {
           (root, close) => {
             root.querySelector("#ed-dept-form").onsubmit = async (e) => {
               e.preventDefault();
+              const name = root.querySelector("#ed-d-name").value.trim();
+              const contact_email = root.querySelector("#ed-d-email").value.trim();
               try {
                 await apiFetch(`/admin/departments/${d.dept_id}`, {
                   method: "PATCH",
-                  body: JSON.stringify({
-                    name: root.querySelector("#ed-d-name").value.trim(),
-                    contact_email: root.querySelector("#ed-d-email").value.trim(),
-                  }),
+                  body: JSON.stringify({ name, contact_email }),
                 });
+                if (contact_email.toLowerCase() !== (d.contact_email || "").toLowerCase()) {
+                  await apiFetch("/admin/users", {
+                    method: "POST",
+                    body: JSON.stringify({
+                      name: `${name} Admin`,
+                      email: contact_email,
+                      dept_id: d.dept_id,
+                      role: "dept_admin",
+                    }),
+                  }).catch(() => {});
+                }
                 close();
                 showToast("Department updated!", "success");
                 loadAll();
