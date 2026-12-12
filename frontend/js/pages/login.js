@@ -5,6 +5,7 @@ import { showToast, escapeHtml } from "../ui.js";
 export function renderLoginPage(container) {
   let step = "email";
   let email = "";
+  let demoOtpHint = "";
   let resendCooldown = 0;
   let cooldownTimer = null;
 
@@ -59,10 +60,11 @@ export function renderLoginPage(container) {
         btn.disabled = true;
         btn.textContent = "Sending...";
         try {
-          await apiFetch("/auth/request-otp", {
+          const res = await apiFetch("/auth/request-otp", {
             method: "POST",
             body: JSON.stringify({ email }),
           });
+          demoOtpHint = res.demo_otp || "";
           step = "otp";
           showToast("Verification code sent to your email!", "success");
           draw();
@@ -84,6 +86,13 @@ export function renderLoginPage(container) {
         <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
           Sent to <span class="font-semibold text-slate-900 dark:text-slate-100">${escapeHtml(email)}</span>
         </p>
+        ${
+          demoOtpHint
+            ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-600 dark:text-amber-300">
+                 Backup OTP: <strong class="font-mono text-sm">${escapeHtml(demoOtpHint)}</strong>
+               </div>`
+            : ""
+        }
         <form id="otp-form" class="mt-6 space-y-5">
           <div>
             <label class="block text-sm font-semibold mb-2">Verification code</label>
@@ -144,10 +153,11 @@ export function renderLoginPage(container) {
 
     container.querySelector("#resend-btn").onclick = async () => {
       try {
-        await apiFetch("/auth/request-otp", {
+        const res = await apiFetch("/auth/request-otp", {
           method: "POST",
           body: JSON.stringify({ email }),
         });
+        demoOtpHint = res.demo_otp || "";
         showToast("New verification code sent!", "success");
         draw();
         startCooldown();
