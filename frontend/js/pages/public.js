@@ -1,5 +1,5 @@
 import { apiFetch } from "../api.js";
-import { isLoggedIn } from "../auth.js";
+import { isLoggedIn, getUser } from "../auth.js";
 import { config } from "../../config.js";
 import {
   escapeHtml,
@@ -89,6 +89,9 @@ export async function renderPublicPage(container) {
   let userLon = null;
   let searchQuery = (document.getElementById("global-search")?.value || "").trim().toLowerCase();
 
+  const userRole = getUser()?.role;
+  const canCitizenReport = !isLoggedIn() || userRole === "citizen";
+
   container.innerHTML = `
     <section class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -96,9 +99,13 @@ export async function renderPublicPage(container) {
           <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Live Civic Dashboard</h1>
           <p id="public-updated-label" class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Loading live feed...</p>
         </div>
-        <a href="#/report" class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-lg shadow-brand-600/25 transition">
-          + Report an Issue
-        </a>
+        ${
+          canCitizenReport
+            ? `<a href="#/report" class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-lg shadow-brand-600/25 transition">
+                + Report an Issue
+              </a>`
+            : ""
+        }
       </div>
 
       <!-- KPI + Donut Row -->
@@ -112,7 +119,7 @@ export async function renderPublicPage(container) {
       <!-- Clickable Department Cards -->
       <div id="dept-stats-wrap" class="hidden dash-card p-5">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Departments — Click to inspect Open &amp; Past 3 Months Resolved</h2>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Departments</h2>
         </div>
         <div id="dept-stats-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
@@ -324,7 +331,7 @@ export async function renderPublicPage(container) {
         }
 
         ${
-          t.status !== "closed"
+          t.status !== "closed" && canCitizenReport
             ? `<div class="pt-2">
                 <button type="button" id="modal-me-too"
                   class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-lg shadow-brand-600/20 transition">
@@ -345,6 +352,7 @@ export async function renderPublicPage(container) {
         if (btn) {
           btn.onclick = async () => {
             if (!isLoggedIn()) {
+              sessionStorage.setItem("cp_pending_coreport", String(t.ticket_id));
               close();
               showToast("Please sign in with your email to co-report this issue.", "info");
               window.location.hash = "#/login";
@@ -460,7 +468,7 @@ export async function renderPublicPage(container) {
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-3 border-t border-stone-200/70 dark:border-slate-800/80 text-xs text-slate-500">
                   <span class="truncate">📍 ${escapeHtml(t.address_text || "GPS location")}${distLabel ? ` · ${escapeHtml(distLabel)}` : ""}</span>
-                  <span class="font-semibold text-brand-500 shrink-0">Details &amp; Report →</span>
+                  <span class="font-semibold text-brand-500 shrink-0">${canCitizenReport ? "Details &amp; Report →" : "View Details →"}</span>
                 </div>
               </article>
             `;
@@ -499,6 +507,18 @@ export async function renderPublicPage(container) {
       drawStats();
       drawList();
       updateTick();
+
+      const pendingId = sessionStorage.getItem("cp_pending_coreport");
+      if (pendingId && isLoggedIn()) {
+        sessionStorage.removeItem("cp_pending_coreport");
+        if (canCitizenReport) {
+          const target = tickets.find((x) => x.ticket_id === Number(pendingId));
+          if (target) {
+            openIssueModal(target);
+            showToast("Signed in! Click '+ Report Same Issue' below to submit.", "info");
+          }
+        }
+      }
     } catch (err) {
       container.querySelector("#public-ticket-list").innerHTML = renderEmptyState(
         "Unable to load live issues",

@@ -179,9 +179,15 @@ export function renderLoginPage(container) {
         setSession(res.token, res.user);
         showToast(`Welcome, ${res.user.name || res.user.email}!`, "success");
         const role = res.user.role;
-        if (role === "super_admin") window.location.hash = "#/admin";
-        else if (role === "staff" || role === "dept_admin") window.location.hash = "#/dept";
-        else window.location.hash = "#/my-tickets";
+        const pendingCoreport = sessionStorage.getItem("cp_pending_coreport");
+        if (pendingCoreport && role === "citizen") {
+          window.location.hash = "#/";
+        } else {
+          sessionStorage.removeItem("cp_pending_coreport");
+          if (role === "super_admin") window.location.hash = "#/admin";
+          else if (role === "staff" || role === "dept_admin") window.location.hash = "#/dept";
+          else window.location.hash = "#/my-tickets";
+        }
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove("hidden");

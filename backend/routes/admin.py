@@ -52,6 +52,30 @@ def create_department():
             {"did": did},
         ).mappings().first()
 
+        # Automatically create/promote a dept_admin user for the department's contact_email
+        email_lower = contact_email.lower()
+        existing_user = conn.execute(
+            text("SELECT user_id, role FROM Users WHERE email = :email"),
+            {"email": email_lower},
+        ).mappings().first()
+        if existing_user:
+            if existing_user["role"] == "citizen":
+                conn.execute(
+                    text(
+                        """UPDATE Users
+                           SET role = 'dept_admin', dept_id = :did, can_add_staff = 1, is_active = 1
+                           WHERE user_id = :uid"""
+                    ),
+                    {"did": did, "uid": existing_user["user_id"]},
+                )
+        else:
+            insert_and_get_id(
+                conn,
+                """INSERT INTO Users (email, name, role, dept_id, can_add_staff, is_active, created_at)
+                   VALUES (:email, :uname, 'dept_admin', :did, 1, 1, :ts)""",
+                {"email": email_lower, "uname": f"{name} Admin", "did": did, "ts": utc_now_iso()},
+            )
+
     return jsonify({"department": dict(created)}), 201
 
 
@@ -79,6 +103,30 @@ def update_department(dept_id: int):
             ),
             {"name": name, "email": contact_email, "active": is_active, "did": dept_id},
         )
+        # Ensure new contact_email also has a dept_admin user
+        email_lower = contact_email.lower()
+        existing_user = conn.execute(
+            text("SELECT user_id, role FROM Users WHERE email = :email"),
+            {"email": email_lower},
+        ).mappings().first()
+        if existing_user:
+            if existing_user["role"] == "citizen":
+                conn.execute(
+                    text(
+                        """UPDATE Users
+                           SET role = 'dept_admin', dept_id = :did, can_add_staff = 1, is_active = 1
+                           WHERE user_id = :uid"""
+                    ),
+                    {"did": dept_id, "uid": existing_user["user_id"]},
+                )
+        else:
+            insert_and_get_id(
+                conn,
+                """INSERT INTO Users (email, name, role, dept_id, can_add_staff, is_active, created_at)
+                   VALUES (:email, :uname, 'dept_admin', :did, 1, 1, :ts)""",
+                {"email": email_lower, "uname": f"{name} Admin", "did": dept_id, "ts": utc_now_iso()},
+            )
+
         updated = conn.execute(
             text("SELECT dept_id, name, contact_email, is_active FROM Departments WHERE dept_id = :did"),
             {"did": dept_id},

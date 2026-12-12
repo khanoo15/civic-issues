@@ -39,7 +39,6 @@ function renderNav() {
     if (role === "dept_admin") links.push({ href: "#/dept/staff", icon: "👥", label: "Dept Staff" });
   } else if (role === "super_admin") {
     links.push({ href: "#/admin", icon: "🛡️", label: "Admin Console" });
-    links.push({ href: "#/report", icon: "➕", label: "Report Issue" });
   } else {
     links.push({ href: "#/report", icon: "➕", label: "Report Issue" });
   }
@@ -135,6 +134,11 @@ function route() {
     return;
   }
   if (hash === "/report") {
+    if (role !== "citizen") {
+      showToast("Only citizens can submit new reports.", "info");
+      window.location.hash = role === "super_admin" ? "#/admin" : "#/dept";
+      return;
+    }
     renderReportPage(app);
     return;
   }
